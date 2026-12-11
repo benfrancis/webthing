@@ -25,7 +25,8 @@
   "homepage": "https://github.com/benfrancis/webthing-node-2#readme",
   "dependencies": {
     "ajv": "^8.20.0",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,20 +1,27 @@
 import express from 'express';
 import { createServer } from 'node:https';
-import BasicSecurityScheme from './basic-security-scheme.js';
 import NoSecurityScheme from './no-security-scheme.js';
+import BasicSecurityScheme from './basic-security-scheme.js';
+import BearerSecurityScheme from './bearer-security-scheme.js';
 
-/** @typedef {import('./security-scheme.js').default} SecurityScheme */
-/** @typedef {import('./thing.js').default} Thing */
 /** @typedef {express.Request} Request */
 /** @typedef {express.Response} Response */
 /** @typedef {import('node:https').ServerOptions} HttpsServerOptions */
+/** @typedef {import('jose').JSONWebKeySet} JSONWebKeySet */
+/** @typedef {import('./thing.js').default} Thing */
+/** @typedef {import('./security-scheme.js').default} SecurityScheme */
+/** @typedef {import('./basic-security-scheme.js').BasicAuthenticationOptions} BasicAuthenticationOptions */
+/** @typedef {import('./bearer-security-scheme.js').JWTVerificationOptions} JWTVerificationOptions */
+
 /**
  * @typedef {{
  *   tls?: HttpsServerOptions,
  *   domain?: string,
- *   basic?: import('./basic-security-scheme.js').BasicAuthenticationOptions
+ *   basic?: BasicAuthenticationOptions,
+ *   jwt?: JWTVerificationOptions
  * }} ThingServerOptions
  */
+
 class ThingServer {
   /**
    * Construct the Thing Server.
@@ -46,17 +53,18 @@ class ThingServer {
     let securityScheme;
     switch (securitySchemeDescription.scheme) {
       case 'nosec':
-        if (options.basic) {
-          throw new TypeError(
-            'Basic authentication options require a basic security scheme',
-          );
-        }
         securityScheme = new NoSecurityScheme(securitySchemeDescription);
         break;
       case 'basic':
         securityScheme = new BasicSecurityScheme(
           securitySchemeDescription,
           options.basic,
+        );
+        break;
+      case 'bearer':
+        securityScheme = new BearerSecurityScheme(
+          securitySchemeDescription,
+          options.jwt,
         );
         break;
       default:
