@@ -4,6 +4,7 @@ import NoSecurityScheme from './no-security-scheme.js';
 import BasicSecurityScheme from './basic-security-scheme.js';
 import BearerSecurityScheme from './bearer-security-scheme.js';
 import APISecurityScheme from './api-security-scheme.js';
+import OAuth2SecurityScheme from './oauth2-security-scheme.js';
 
 /** @typedef {express.Request} Request */
 /** @typedef {express.Response} Response */
@@ -13,6 +14,7 @@ import APISecurityScheme from './api-security-scheme.js';
 /** @typedef {import('./security-scheme.js').default} SecurityScheme */
 /** @typedef {import('./basic-security-scheme.js').BasicAuthenticationOptions} BasicAuthenticationOptions */
 /** @typedef {import('./bearer-security-scheme.js').JWTVerificationOptions} JWTVerificationOptions */
+/** @typedef {import('./oauth2-security-scheme.js').OAuth2SecurityOptions} OAuth2SecurityOptions */
 
 /**
  * @typedef {{
@@ -20,7 +22,8 @@ import APISecurityScheme from './api-security-scheme.js';
  *   domain?: string,
  *   basic?: BasicAuthenticationOptions,
  *   jwt?: JWTVerificationOptions,
- *   apiKey?: string
+ *   apiKey?: string,
+ *   oauth2?: OAuth2SecurityOptions
  * }} ThingServerOptions
  */
 
@@ -75,6 +78,12 @@ class ThingServer {
           options.apiKey,
         );
         break;
+      case 'oauth2':
+        securityScheme = new OAuth2SecurityScheme(
+          securitySchemeDescription,
+          options.oauth2,
+        );
+        break;
       default:
         throw new TypeError(
           `ThingServer does not support the "${securitySchemeDescription.scheme}" security scheme`,
@@ -106,7 +115,8 @@ class ThingServer {
       (request, response) => {
         const host = this.domain ?? request.headers.host;
         const protocol = request.secure ? 'https' : 'http';
-        response.json(this.thing.getThingDescription(host, protocol));
+        const thingDescription = this.thing.getThingDescription(host, protocol);
+        response.json(thingDescription);
       },
     );
 

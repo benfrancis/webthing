@@ -253,6 +253,38 @@ const server = new ThingServer(thing, {
 
 By default, consumers must send `Authorization: Bearer <JWT>` when accessing Thing interaction endpoints. Set `name` to use a custom header name; the header value must still use the `Bearer <JWT>` format. Set `in: 'query'` to accept a raw JWT in the query parameter named by `name` (required for query transport). `GET /` remains public so consumers can retrieve the Thing Description. Static keys can be supplied as a standard public JWKS using `jwt.jwks`; when both `jwks` and `jwksUri` are configured, static keys are checked first and remote keys are resolved on demand. The token signature, issuer, audience, and required expiration (`exp`) claim are verified. The server supports signed JWTs using asymmetric algorithms; if `alg` is omitted from the TD, the WoT default `ES256` is enforced. Remote JWKS URLs must use HTTPS, except for loopback addresses used in local development. Bearer JWTs should only be sent over HTTPS, either directly to the Thing Server or through a trusted TLS-terminating proxy. Query-string tokens can be recorded in browser history, logs, and referrer headers, so header transport is preferred.
 
+#### OAuth2SecurityScheme
+
+To require OAuth 2.0 JWT access tokens, define an `oauth2` security scheme and configure the supported flow, OAuth endpoints, and JWT verification settings on the Thing Server:
+
+```javascript
+const thing = new Thing({
+  title: 'Private Thing',
+  securityDefinitions: {
+    oauth2_sc: {
+      scheme: 'oauth2',
+      flow: 'code',
+      authorization: 'https://issuer.example.com/authorize',
+      token: 'https://issuer.example.com/token',
+      refresh: 'https://issuer.example.com/refresh',
+      scopes: ['thing:access'],
+    },
+  },
+  security: 'oauth2_sc',
+});
+
+const server = new ThingServer(thing, {
+  oauth2: {
+    issuer: 'https://issuer.example.com/',
+    audience: 'my-thing',
+    alg: 'RS256',
+    jwksUri: 'https://issuer.example.com/.well-known/jwks.json',
+  },
+});
+```
+
+Set the `flow`, `authorization`, `token`, `refresh`, and `scopes` metadata in the Thing Description. The `code` flow requires both `authorization` and `token` endpoint URLs. The `client` flow requires `token` and must omit `authorization`. This library does not implement the OAuth authorization, token, or refresh endpoints. Configure JWT verification separately in `options.oauth2` using an issuer, audience, and public JWKS settings. Access tokens must be signed JWTs. If one TD scope is declared, all protected operations require that scope in the JWT `scope` claim; multiple scopes are not currently supported.
+
 ## Development
 
 ### Type Checking

@@ -29,7 +29,8 @@ const publicKeyJWTAlgorithms = new Set([
  *   issuer: string|Array<string>,
  *   audience: string|Array<string>,
  *   jwks?: JSONWebKeySet,
- *   jwksUri?: string|URL
+ *   jwksUri?: string|URL,
+ *   requiredScope?: string
  * }} JWTVerificationOptions
  */
 
@@ -88,6 +89,7 @@ class BearerSecurityScheme extends SecurityScheme {
       );
     }
     this.verifyJWT = this.#createJWTVerifier(options, algorithm);
+    this.requiredScope = options.requiredScope;
     this.tokenLocation = tokenLocation;
     this.parameterName = description.name ?? 'Authorization';
   }
@@ -95,7 +97,7 @@ class BearerSecurityScheme extends SecurityScheme {
   /**
    * @param {JWTVerificationOptions} options
    * @param {string} algorithm
-   * @returns {(token: string) => Promise<void>}
+   * @returns {(token: string) => Promise<import('jose').JWTPayload>}
    */
   #createJWTVerifier(options, algorithm) {
     /** @param {string|Array<string>} value */
@@ -190,7 +192,8 @@ class BearerSecurityScheme extends SecurityScheme {
     };
 
     return async (token) => {
-      await jwtVerify(token, getKey, verifyOptions);
+      const { payload } = await jwtVerify(token, getKey, verifyOptions);
+      return payload;
     };
   }
 
@@ -239,7 +242,15 @@ class BearerSecurityScheme extends SecurityScheme {
       }
 
       try {
-        await this.verifyJWT(token);
+        const payload = await this.verifyJWT(token);
+        if (
+          this.requiredScope &&
+          (typeof payload.scope !== 'string' ||
+            !payload.scope.split(/\s+/).includes(this.requiredScope))
+        ) {
+          response.set('WWW-Authenticate', 'Bearer').status(401).send();
+          return;
+        }
       } catch (error) {
         if (error instanceof JWTKeySourceError) {
           console.error('Error verifying bearer JWT:', error.cause);
