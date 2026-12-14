@@ -3,6 +3,7 @@ import { createServer } from 'node:https';
 import NoSecurityScheme from './no-security-scheme.js';
 import BasicSecurityScheme from './basic-security-scheme.js';
 import BearerSecurityScheme from './bearer-security-scheme.js';
+import APISecurityScheme from './api-security-scheme.js';
 
 /** @typedef {express.Request} Request */
 /** @typedef {express.Response} Response */
@@ -18,7 +19,8 @@ import BearerSecurityScheme from './bearer-security-scheme.js';
  *   tls?: HttpsServerOptions,
  *   domain?: string,
  *   basic?: BasicAuthenticationOptions,
- *   jwt?: JWTVerificationOptions
+ *   jwt?: JWTVerificationOptions,
+ *   apiKey?: string
  * }} ThingServerOptions
  */
 
@@ -65,6 +67,12 @@ class ThingServer {
         securityScheme = new BearerSecurityScheme(
           securitySchemeDescription,
           options.jwt,
+        );
+        break;
+      case 'apikey':
+        securityScheme = new APISecurityScheme(
+          securitySchemeDescription,
+          options.apiKey,
         );
         break;
       default:
