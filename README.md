@@ -199,6 +199,30 @@ const server = new ThingServer(thing, {
 
 Consumers must send `Authorization: Basic <base64(username:password)>` when accessing Thing interaction endpoints. `GET /` remains public so consumers can retrieve the Thing Description. Basic credentials should only be sent over HTTPS, either directly to the Thing Server or through a trusted TLS-terminating proxy.
 
+#### APISecurityScheme
+
+To require an API key, define an `apikey` security scheme with a parameter `name`. API keys are read from a named query parameter by default, or from a header when `in` is set to `header`:
+
+```javascript
+const thing = new Thing({
+  title: 'Private Thing',
+  securityDefinitions: {
+    api_key_sc: {
+      scheme: 'apikey',
+      in: 'header',
+      name: 'X-API-Key',
+    },
+  },
+  security: 'api_key_sc',
+});
+
+const server = new ThingServer(thing, {
+  apiKey: process.env.THING_API_KEY,
+});
+```
+
+`name` is required. The server supports header and query parameter locations only. API keys should only be sent over HTTPS; query-string keys can be recorded in browser history, logs, and referrer headers, so header transport is preferred.
+
 #### BearerSecurityScheme
 
 To require JWT bearer authentication, define a bearer scheme in the partial Thing Description and configure trusted JWT verification keys when constructing the server:
