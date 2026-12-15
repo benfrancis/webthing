@@ -317,9 +317,10 @@ class PropertyAffordance extends InteractionAffordance {
   }
 
   /**
+   * @param {string} [webSocketHref]
    * @returns {PropertyDescription}
    */
-  getMetadata() {
+  getMetadata(webSocketHref = '/') {
     let metadata = /** @type {PropertyDescription} */ (super.getMetadata());
     /** @type {Array<Form>} */
     metadata.forms = [];
@@ -344,28 +345,42 @@ class PropertyAffordance extends InteractionAffordance {
       metadata.observable = true;
     }
 
-    // Generate Form
-    const propertyForm = {
-      href: `properties/${this.name}`,
+    // Generate Forms
+
+    // Add HTTP form
+    const httpForm = {
+      href: `properties/${encodeURIComponent(this.name)}`,
       op: /** @type {Array<string>} */ ([]),
     };
     if (this.writeOnly !== true) {
-      propertyForm.op.push('readproperty');
+      httpForm.op.push('readproperty');
     }
     if (this.readOnly !== true) {
-      propertyForm.op.push('writeproperty');
+      httpForm.op.push('writeproperty');
     }
-    metadata.forms.push(propertyForm);
+    metadata.forms.push(httpForm);
 
+    // If observeable add SSE form
     if (this.writeOnly !== true && this.observable === true) {
-      metadata.forms.push({
+      const sseForm = {
         href: `properties/${encodeURIComponent(this.name)}`,
         op: ['observeproperty', 'unobserveproperty'],
         contentType: 'application/json',
         subprotocol: 'sse',
-      });
+      };
+      metadata.forms.push(sseForm);
     }
 
+    // Add WebSocket form
+    const webSocketForm = {
+      href: webSocketHref,
+      op: [...httpForm.op],
+      subprotocol: 'webthingprotocol',
+    };
+    if (this.writeOnly !== true && this.observable === true) {
+      webSocketForm.op.push('observeproperty', 'unobserveproperty');
+    }
+    metadata.forms.push(webSocketForm);
     return metadata;
   }
 }

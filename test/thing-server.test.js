@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import https from 'node:https';
+import WebSocket from 'ws';
 import Thing from '../src/thing.js';
 import ThingServer from '../src/thing-server.js';
 
@@ -78,14 +79,11 @@ describe('ThingServer', () => {
         }),
     );
     server = new ThingServer(thing);
-    // Listen on a random available port to avoid port conflicts
-    await new Promise((resolve) => {
-      server.server = server.app.listen(0, () => {
-        const port = server.server.address().port;
-        baseUrl = `http://localhost:${port}`;
-        resolve();
-      });
-    });
+    server.start(0);
+    await once(server.server, 'listening');
+    const address = server.server.address();
+    assert.ok(address && typeof address !== 'string');
+    baseUrl = `http://127.0.0.1:${address.port}`;
   });
 
   after(() => {
@@ -101,7 +99,10 @@ describe('ThingServer', () => {
         new URL('./fixtures/localhost-key.pem', import.meta.url),
       );
       const secureServer = new ThingServer(
-        new Thing({ title: 'Secure Thing' }),
+        new Thing({
+          title: 'Secure Thing',
+          properties: { status: { type: 'string' } },
+        }),
         {
           tls: { key, cert: certificate },
           domain: 'thing.example.com',
@@ -129,10 +130,24 @@ describe('ThingServer', () => {
         }
 
         assert.equal(response.statusCode, 200);
+        const td = JSON.parse(Buffer.concat(chunks).toString());
+        assert.equal(td.base, 'https://thing.example.com/');
         assert.equal(
-          JSON.parse(Buffer.concat(chunks).toString()).base,
-          'https://thing.example.com/',
+          td.properties.status.forms.find(
+            ({ subprotocol }) => subprotocol === 'webthingprotocol',
+          ).href,
+          'wss://thing.example.com/',
         );
+
+        const webSocket = new WebSocket(
+          `wss://localhost:${address.port}/`,
+          'webthingprotocol',
+          { rejectUnauthorized: false },
+        );
+        await once(webSocket, 'open');
+        assert.equal(webSocket.protocol, 'webthingprotocol');
+        webSocket.close();
+        await once(webSocket, 'close');
       } finally {
         secureServer.stop();
       }
@@ -197,10 +212,67 @@ describe('ThingServer', () => {
         ),
         false,
       );
+      assert.equal(
+        td.properties.on.forms.find(
+          ({ subprotocol }) => subprotocol === 'webthingprotocol',
+        ).href,
+        `ws://127.0.0.1:${new URL(baseUrl).port}/`,
+      );
+      assert.deepEqual(
+        td.actions.blink.forms.find(
+          ({ subprotocol }) => subprotocol === 'webthingprotocol',
+        ).op,
+        ['invokeaction', 'queryaction', 'cancelaction'],
+      );
       assert.deepEqual(td.securityDefinitions, {
         nosec_sc: { scheme: 'nosec' },
       });
       assert.equal(td.security, 'nosec_sc');
+    });
+  });
+
+  describe('WebSocket connection', () => {
+    it('should accept connections using the Web Thing Protocol subprotocol', async () => {
+      const webSocketUrl = baseUrl.replace('http:', 'ws:');
+      const webSocket = new WebSocket(webSocketUrl, 'webthingprotocol');
+
+      try {
+        await once(webSocket, 'open');
+        assert.equal(webSocket.protocol, 'webthingprotocol');
+      } finally {
+        webSocket.close();
+        await once(webSocket, 'close');
+      }
+    });
+
+    it('should accept connections that do not request a subprotocol', async () => {
+      const webSocket = new WebSocket(baseUrl.replace('http:', 'ws:'));
+
+      await once(webSocket, 'open');
+      assert.equal(webSocket.protocol, '');
+      webSocket.close();
+      await once(webSocket, 'close');
+    });
+
+    it('should close connections without a WebSocket route after upgrade', async () => {
+      const webSocket = new WebSocket(
+        `${baseUrl.replace('http:', 'ws:')}/not-root`,
+        'webthingprotocol',
+      );
+      const closed = once(webSocket, 'close');
+
+      await once(webSocket, 'open');
+      await closed;
+    });
+
+    it('should not negotiate an unsupported subprotocol', async () => {
+      const webSocket = new WebSocket(
+        baseUrl.replace('http:', 'ws:'),
+        'unsupported-protocol',
+      );
+
+      const [error] = await once(webSocket, 'error');
+      assert.match(error.message, /Server sent no subprotocol/);
     });
   });
 

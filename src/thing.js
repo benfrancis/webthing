@@ -535,6 +535,17 @@ class Thing extends EventEmitter {
    * @returns {ThingDescription} A complete Thing Description for the Thing.
    */
   getThingDescription(host, protocol = 'http') {
+    let webSocketHref = '/';
+    if (host) {
+      const webSocketProtocol = protocol === 'https' ? 'wss' : 'ws';
+      webSocketHref = `${webSocketProtocol}://${host}/`;
+    } else if (this.base) {
+      const webSocketBase = new URL('/', this.base);
+      webSocketBase.protocol =
+        webSocketBase.protocol === 'https:' ? 'wss:' : 'ws:';
+      webSocketHref = webSocketBase.href;
+    }
+
     /**
      * @type {Record<string, PropertyDescription>}
      */
@@ -542,7 +553,7 @@ class Thing extends EventEmitter {
     for (const propertyName of this.properties.keys()) {
       const property = this.properties.get(propertyName);
       if (property) {
-        properties[propertyName] = property.getMetadata();
+        properties[propertyName] = property.getMetadata(webSocketHref);
       }
     }
 
@@ -553,7 +564,7 @@ class Thing extends EventEmitter {
     for (const actionName of this.actions.keys()) {
       const action = this.actions.get(actionName);
       if (action) {
-        actions[actionName] = action.getMetadata();
+        actions[actionName] = action.getMetadata(webSocketHref);
       }
     }
 
@@ -564,7 +575,7 @@ class Thing extends EventEmitter {
     for (const eventName of this.events.keys()) {
       const event = this.events.get(eventName);
       if (event) {
-        events[eventName] = event.getMetadata();
+        events[eventName] = event.getMetadata(webSocketHref);
       }
     }
 
@@ -574,7 +585,6 @@ class Thing extends EventEmitter {
       title: this.title,
       securityDefinitions: this.securityDefinitions,
       security: this.security,
-      // TODO: generate top level forms
     };
     // If a base argument is provided then use that, otherwise use the base provided in the
     // partial Thing Description.
@@ -607,6 +617,7 @@ class Thing extends EventEmitter {
         });
       }
     }
+
     // If actions are defined then add an actions member
     if (Object.keys(actions).length > 0) {
       thingDescription.actions = actions;
@@ -616,6 +627,8 @@ class Thing extends EventEmitter {
         op: 'queryallactions',
       });
     }
+
+    // If events are defined then add an events member
     if (Object.keys(events).length > 0) {
       thingDescription.events = events;
       thingDescription.forms ??= [];
@@ -626,6 +639,63 @@ class Thing extends EventEmitter {
         subprotocol: 'sse',
       });
     }
+
+    const webSocketOperations = [];
+    if (Object.keys(properties).length > 0) {
+      const propertyValues = [...this.properties.values()];
+      const hasReadableProperty = propertyValues.some(
+        (property) => property.writeOnly !== true,
+      );
+      const hasWritableProperty = propertyValues.some(
+        (property) => property.readOnly !== true,
+      );
+
+      if (
+        hasReadableProperty &&
+        propertyValues.every((property) => property.writeOnly !== true)
+      ) {
+        webSocketOperations.push('readallproperties');
+      }
+      if (hasReadableProperty) {
+        webSocketOperations.push('readmultipleproperties');
+      }
+      if (
+        hasWritableProperty &&
+        propertyValues.every((property) => property.readOnly !== true)
+      ) {
+        webSocketOperations.push('writeallproperties');
+      }
+      if (hasWritableProperty) {
+        webSocketOperations.push('writemultipleproperties');
+      }
+      if (
+        propertyValues.some(
+          (property) =>
+            property.writeOnly !== true && property.observable === true,
+        )
+      ) {
+        webSocketOperations.push(
+          'observeallproperties',
+          'unobserveallproperties',
+        );
+      }
+    }
+    if (Object.keys(actions).length > 0) {
+      webSocketOperations.push('queryallactions');
+    }
+    if (Object.keys(events).length > 0) {
+      webSocketOperations.push('subscribeallevents', 'unsubscribeallevents');
+    }
+
+    if (webSocketOperations.length > 0) {
+      thingDescription.forms ??= [];
+      thingDescription.forms.push({
+        href: webSocketHref,
+        op: webSocketOperations,
+        subprotocol: 'webthingprotocol',
+      });
+    }
+
     return thingDescription;
   }
 

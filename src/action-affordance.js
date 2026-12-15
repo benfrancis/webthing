@@ -384,9 +384,10 @@ class ActionAffordance extends InteractionAffordance {
   }
 
   /**
+   * @param {string} [webSocketHref]
    * @returns {ActionDescription}
    */
-  getMetadata() {
+  getMetadata(webSocketHref = '/') {
     let metadata = /** @type {ActionDescription} */ (super.getMetadata());
     if (this.input != undefined) {
       metadata.input = this.input;
@@ -402,17 +403,22 @@ class ActionAffordance extends InteractionAffordance {
     if (this.idempotent === true) {
       metadata.idempotent = true;
     }
-    // Only set idempotent member if explicitly set to true or false
+    // Only set synchronous member if explicitly set to true or false
     if (this.synchronous === true || this.synchronous === false) {
       metadata.synchronous = this.synchronous;
     }
     /** @type {Array<Form>} */
-    metadata.forms = [];
-    const invokeActionForm = {
-      href: `actions/${encodeURIComponent(this.name)}`,
-      op: 'invokeaction',
-    };
-    metadata.forms.push(invokeActionForm);
+    metadata.forms = [
+      {
+        href: `actions/${encodeURIComponent(this.name)}`,
+        op: 'invokeaction',
+      },
+      {
+        href: webSocketHref,
+        op: ['invokeaction', 'queryaction', 'cancelaction'],
+        subprotocol: 'webthingprotocol',
+      },
+    ];
     return metadata;
   }
 }

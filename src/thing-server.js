@@ -1,5 +1,7 @@
 import express from 'express';
-import { createServer } from 'node:https';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import expressWs from 'express-ws';
 import SecuritySchemeFactory from './security-scheme-factory.js';
 
 /** @typedef {express.Request} Request */
@@ -31,36 +33,19 @@ class ThingServer {
     this.thing = thing;
     this.tlsOptions = options.tls;
     this.domain = options.domain;
-    const securityNames = Array.isArray(thing.security)
-      ? thing.security
-      : [thing.security];
-    if (securityNames.length !== 1) {
-      throw new TypeError(
-        'ThingServer supports one top-level security scheme at a time',
-      );
-    }
-    this.securityScheme = new SecuritySchemeFactory(
-      thing.securityDefinitions,
-      options,
-    ).create(securityNames[0]);
 
-    if (
-      this.tlsOptions &&
-      !this.tlsOptions.pfx &&
-      !(this.tlsOptions.key && this.tlsOptions.cert)
-    ) {
-      throw new TypeError(
-        'TLS options must include a private key and certificate or a PFX bundle',
-      );
-    }
     this.app = express();
-    /** @type {import('node:net').Server | null} */
+    /** @type {import('node:http').Server | import('node:https').Server | null} */
     this.server = null;
+    /** @type {import('express-ws').Instance | null} */
+    this.webSocketServer = null;
 
     this.app.get(
       '/',
       /**
        * Get Thing Description
+       *
+       * The Thing Description resource is unauthenticated.
        *
        * @param {Request} request
        * @param {Response} response
@@ -72,9 +57,43 @@ class ThingServer {
       },
     );
 
-    this.app.use(this.securityScheme.createMiddleware());
+    // Validate TLS options if present
+    if (
+      this.tlsOptions &&
+      !this.tlsOptions.pfx &&
+      !(this.tlsOptions.key && this.tlsOptions.cert)
+    ) {
+      throw new TypeError(
+        'TLS options must include a private key and certificate or a PFX bundle',
+      );
+    }
 
-    // Parse request bodies only after authenticating protected requests.
+    // Validate that security member only has one value
+    const securityNames = Array.isArray(thing.security)
+      ? thing.security
+      : [thing.security];
+    if (securityNames.length !== 1) {
+      throw new TypeError(
+        'ThingServer supports one top-level security scheme at a time',
+      );
+    }
+
+    // Generate security scheme from security scheme description
+    this.securityScheme = new SecuritySchemeFactory(
+      thing.securityDefinitions,
+      options,
+    ).create(securityNames[0]);
+
+    // Generate security middleware from security scheme
+    this.securityMiddleware = this.securityScheme.createMiddleware();
+
+    // Use security middleware with server
+    // Note: WebSocket connections authenticated after upgrade so drop the
+    // connection on authentication failure rather than 401
+    this.app.use(this.securityMiddleware);
+
+    // Allow bare values in JSON
+    // Note: Only parses payloads after authentication where applicable
     this.app.use(express.json({ strict: false }));
 
     this.app.get(
@@ -569,20 +588,41 @@ class ThingServer {
       const protocol = this.tlsOptions ? 'HTTPS' : 'HTTP';
       console.log(`Web Thing being served over ${protocol} on port ${port}`);
     };
-    if (this.tlsOptions) {
-      this.server = createServer(this.tlsOptions, this.app).listen(
-        port,
-        onListening,
-      );
-    } else {
-      this.server = this.app.listen(port, onListening);
-    }
+
+    // Create HTTP or HTTPS server
+    const server = this.tlsOptions
+      ? createHttpsServer(this.tlsOptions, this.app)
+      : createHttpServer(this.app);
+    this.server = server;
+
+    // Attach WebSocket support
+    this.webSocketServer = expressWs(this.app, server);
+
+    // Get underlying WebSocket server instance
+    const webSocketServer = this.webSocketServer.getWss();
+
+    // Select the Web Thing Protocol when the client requests it.
+    webSocketServer.options.handleProtocols = (protocols) =>
+      [...protocols].includes('webthingprotocol') ? 'webthingprotocol' : false;
+
+    // Register a WebSocket route (currently unused)
+    this.webSocketServer.app.ws('/', () => {});
+
+    // Start listening on the requested port
+    server.listen(port, onListening);
   }
 
   /**
    * Stop the Thing Server.
    */
   stop() {
+    if (this.webSocketServer) {
+      const wsServer = this.webSocketServer.getWss();
+      for (const webSocket of wsServer.clients) {
+        webSocket.close(1001, 'Server shutting down');
+      }
+      wsServer.close();
+    }
     if (this.server) {
       this.server.close();
     }

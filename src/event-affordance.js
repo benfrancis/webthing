@@ -59,9 +59,10 @@ class EventAffordance extends InteractionAffordance {
   }
 
   /**
+   * @param {string} [webSocketHref]
    * @returns {EventDescription}
    */
-  getMetadata() {
+  getMetadata(webSocketHref = '/') {
     const metadata = /** @type {EventDescription} */ (super.getMetadata());
     if (this.data !== undefined) {
       metadata.data = this.data;
@@ -72,6 +73,11 @@ class EventAffordance extends InteractionAffordance {
         op: ['subscribeevent', 'unsubscribeevent'],
         contentType: 'application/json',
         subprotocol: 'sse',
+      },
+      {
+        href: webSocketHref,
+        op: ['subscribeevent', 'unsubscribeevent'],
+        subprotocol: 'webthingprotocol',
       },
     ];
     return metadata;

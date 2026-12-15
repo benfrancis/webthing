@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import WebSocket from 'ws';
 import Thing from '../src/thing.js';
 import ThingServer from '../src/thing-server.js';
 
@@ -43,6 +44,36 @@ async function closeServer(server) {
 }
 
 describe('Basic security', () => {
+  it('authenticates WebSocket connections after upgrade', async () => {
+    const server = new ThingServer(createBasicThing(), {
+      basic: { username: 'device', password: 'secret' },
+    });
+
+    try {
+      server.start(0);
+      await once(server.server, 'listening');
+      const address = server.server.address();
+      assert.ok(address && typeof address !== 'string');
+      const webSocketUrl = `ws://127.0.0.1:${address.port}/`;
+      const rejectedSocket = new WebSocket(webSocketUrl, 'webthingprotocol');
+      const rejectedClose = once(rejectedSocket, 'close');
+      await once(rejectedSocket, 'open');
+      await rejectedClose;
+
+      const webSocket = new WebSocket(webSocketUrl, 'webthingprotocol', {
+        headers: {
+          Authorization: `Basic ${Buffer.from('device:secret').toString('base64')}`,
+        },
+      });
+      await once(webSocket, 'open');
+      assert.equal(webSocket.protocol, 'webthingprotocol');
+      webSocket.close();
+      await once(webSocket, 'close');
+    } finally {
+      server.stop();
+    }
+  });
+
   it('authenticates interactions without exposing credentials in the TD', async () => {
     const server = new ThingServer(createBasicThing(), {
       basic: { username: 'device', password: 'secret' },

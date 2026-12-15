@@ -1,8 +1,11 @@
 # webthing
 
-Node.js implementation of a [W3C WoT](https://www.w3.org/WoT/) Web Thing.
+Work-in-progress Node.js implementation of the [Web Thing Protocol](https://w3c.github.io/web-thing-protocol/) - a universal application layer protocol for the [Web of Things](http://w3c.org/WoT) built on HTTP and WebSockets.
 
-This is a work-in-progress pure Node.js replacement for the [WebThingsIO/webthing-node](https://github.com/WebThingsIO/webthing-node) library which will implement the W3C [WoT Thing Description](https://www.w3.org/TR/wot-thing-description/), [WoT Discovery](https://www.w3.org/TR/wot-discovery/) and [Web Thing Protocol](https://w3c.github.io/web-thing-protocol/) specifications.
+The library will include implementations of the [Web Thing Protocol WebSocket sub-protocol](https://w3c.github.io/web-thing-protocol/#websocket-connection) and proposed [Web Thing Protocol HTTP sub-protocol](https://w3c.github.io/web-thing-protocol/proposals/http-subprotocol/#http-subprotocol),
+which enable you to monitor and control connected devices over the web. Things expose [WoT Thing Descriptions](https://www.w3.org/TR/wot-thing-description/) which describe their capabilities and how to interact with them, and will be discoverable using mechanisms defined in [WoT Discovery](https://www.w3.org/TR/wot-discovery/).
+
+This library is intended as a replacement for the discontinued WebThings [webthing-node](http://github.com/WebThingsIO/webthing-node) library, which implemented the legacy [Web Thing API](https://webthings.io/api/).
 
 ## Example Web Thing
 
@@ -18,7 +21,7 @@ Import the webthing library (once published):
 import { Thing, ThingServer } from 'webthing';
 ```
 
-Create a partial Thing Description without Forms or security definitions:
+Create a partial Thing Description without Forms:
 
 ```javascript
 const partialTD = {
@@ -173,6 +176,16 @@ secureServer.start(8443);
 ```
 
 The certificate and key must be obtained and renewed by your deployment; do not commit private keys to your project. Without `tls` options, the server continues to use HTTP.
+
+### WebSocket
+
+The server exposes a shared WebSocket endpoint at `/`. Each property, action,
+and event affordance includes a `webthingprotocol` Form pointing to that
+endpoint in the Thing Description. Connect using the advertised `ws:` or
+`wss:` URL and the `webthingprotocol` subprotocol.
+
+At this stage the server establishes and authenticates WebSocket connections,
+but does not yet process Web Thing Protocol messages.
 
 ### SecurityScheme
 

@@ -88,7 +88,14 @@ describe('ActionAffordance', () => {
         safe: true,
         idempotent: true,
         synchronous: true,
-        forms: [{ href: 'actions/blink', op: 'invokeaction' }],
+        forms: [
+          { href: 'actions/blink', op: 'invokeaction' },
+          {
+            href: '/',
+            op: ['invokeaction', 'queryaction', 'cancelaction'],
+            subprotocol: 'webthingprotocol',
+          },
+        ],
       });
     });
   });
