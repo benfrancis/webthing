@@ -16,6 +16,8 @@
  *   alg?: string,
  *   format?: string,
  *   in?: string,
+ *   oneOf?: Array<string>,
+ *   allOf?: Array<string>,
  * }} SecuritySchemeDescription
  */
 
