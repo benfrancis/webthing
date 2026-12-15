@@ -1,18 +1,12 @@
 import express from 'express';
 import { createServer } from 'node:https';
-import NoSecurityScheme from './no-security-scheme.js';
-import ComboSecurityScheme from './combo-security-scheme.js';
-import BasicSecurityScheme from './basic-security-scheme.js';
-import BearerSecurityScheme from './bearer-security-scheme.js';
-import OAuth2SecurityScheme from './oauth2-security-scheme.js';
-import APISecurityScheme from './api-security-scheme.js';
+import SecuritySchemeFactory from './security-scheme-factory.js';
 
 /** @typedef {express.Request} Request */
 /** @typedef {express.Response} Response */
 /** @typedef {import('node:https').ServerOptions} HttpsServerOptions */
 /** @typedef {import('jose').JSONWebKeySet} JSONWebKeySet */
 /** @typedef {import('./thing.js').default} Thing */
-/** @typedef {import('./security-scheme.js').default} SecurityScheme */
 /** @typedef {import('./basic-security-scheme.js').BasicAuthenticationOptions} BasicAuthenticationOptions */
 /** @typedef {import('./bearer-security-scheme.js').JWTVerificationOptions} JWTVerificationOptions */
 
@@ -45,74 +39,10 @@ class ThingServer {
         'ThingServer supports one top-level security scheme at a time',
       );
     }
-    const securitySchemeCache = new Map();
-    /**
-     * @param {string} name
-     * @param {Set<string>} ancestors
-     * @returns {SecurityScheme}
-     */
-    const createSecurityScheme = (name, ancestors = new Set()) => {
-      if (securitySchemeCache.has(name)) {
-        return securitySchemeCache.get(name);
-      }
-      if (ancestors.has(name)) {
-        throw new TypeError(
-          `Circular security scheme reference involving "${name}"`,
-        );
-      }
-
-      const description = thing.securityDefinitions[name];
-      if (!description) {
-        throw new TypeError(`Thing security scheme "${name}" is not defined`);
-      }
-
-      const childAncestors = new Set(ancestors);
-      childAncestors.add(name);
-      /** @type {SecurityScheme} */
-      let securityScheme;
-      switch (description.scheme) {
-        case 'nosec':
-          securityScheme = new NoSecurityScheme(description);
-          break;
-        case 'basic':
-          securityScheme = new BasicSecurityScheme(description, options.basic);
-          break;
-        case 'bearer':
-          securityScheme = new BearerSecurityScheme(description, options.jwt);
-          break;
-        case 'oauth2':
-          securityScheme = new OAuth2SecurityScheme(description, options.jwt);
-          break;
-        case 'apikey':
-          securityScheme = new APISecurityScheme(description, options.apiKey);
-          break;
-        case 'combo': {
-          const referencedNames =
-            ComboSecurityScheme.getReferencedNames(description);
-          /** @type {Record<string, SecurityScheme>} */
-          const referencedSchemes = Object.create(null);
-          for (const referencedName of referencedNames) {
-            referencedSchemes[referencedName] = createSecurityScheme(
-              referencedName,
-              childAncestors,
-            );
-          }
-          securityScheme = new ComboSecurityScheme(
-            description,
-            referencedSchemes,
-          );
-          break;
-        }
-        default:
-          throw new TypeError(
-            `ThingServer does not support the "${description.scheme}" security scheme`,
-          );
-      }
-      securitySchemeCache.set(name, securityScheme);
-      return securityScheme;
-    };
-
-    this.securityScheme = createSecurityScheme(securityNames[0]);
+    this.securityScheme = new SecuritySchemeFactory(
+      thing.securityDefinitions,
+      options,
+    ).create(securityNames[0]);
 
     if (
       this.tlsOptions &&
