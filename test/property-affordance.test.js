@@ -119,6 +119,11 @@ describe('PropertyAffordance', () => {
             href: 'properties/brightness',
             op: ['readproperty', 'writeproperty'],
           },
+          {
+            href: '/',
+            op: ['readproperty', 'writeproperty'],
+            subprotocol: 'webthingprotocol',
+          },
         ],
       });
     });
@@ -143,6 +148,16 @@ describe('PropertyAffordance', () => {
             contentType: 'application/json',
             subprotocol: 'sse',
           },
+          {
+            href: '/',
+            op: [
+              'readproperty',
+              'writeproperty',
+              'observeproperty',
+              'unobserveproperty',
+            ],
+            subprotocol: 'webthingprotocol',
+          },
         ],
       });
     });
@@ -156,7 +171,14 @@ describe('PropertyAffordance', () => {
       assert.deepEqual(property.getMetadata(), {
         type: 'number',
         readOnly: true,
-        forms: [{ href: 'properties/temperature', op: ['readproperty'] }],
+        forms: [
+          { href: 'properties/temperature', op: ['readproperty'] },
+          {
+            href: '/',
+            op: ['readproperty'],
+            subprotocol: 'webthingprotocol',
+          },
+        ],
       });
     });
 
@@ -169,7 +191,14 @@ describe('PropertyAffordance', () => {
       assert.deepEqual(property.getMetadata(), {
         type: 'string',
         writeOnly: true,
-        forms: [{ href: 'properties/token', op: ['writeproperty'] }],
+        forms: [
+          { href: 'properties/token', op: ['writeproperty'] },
+          {
+            href: '/',
+            op: ['writeproperty'],
+            subprotocol: 'webthingprotocol',
+          },
+        ],
       });
     });
   });

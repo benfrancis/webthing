@@ -55,6 +55,11 @@ describe('EventAffordance', () => {
             contentType: 'application/json',
             subprotocol: 'sse',
           },
+          {
+            href: '/',
+            op: ['subscribeevent', 'unsubscribeevent'],
+            subprotocol: 'webthingprotocol',
+          },
         ],
       });
     });
@@ -69,6 +74,11 @@ describe('EventAffordance', () => {
             op: ['subscribeevent', 'unsubscribeevent'],
             contentType: 'application/json',
             subprotocol: 'sse',
+          },
+          {
+            href: '/',
+            op: ['subscribeevent', 'unsubscribeevent'],
+            subprotocol: 'webthingprotocol',
           },
         ],
       });

@@ -168,6 +168,16 @@ describe('Thing', () => {
                 contentType: 'application/json',
                 subprotocol: 'sse',
               },
+              {
+                href: '/',
+                op: [
+                  'readproperty',
+                  'writeproperty',
+                  'observeproperty',
+                  'unobserveproperty',
+                ],
+                subprotocol: 'webthingprotocol',
+              },
             ],
             title: 'On/Off',
             type: 'boolean',
@@ -175,7 +185,14 @@ describe('Thing', () => {
         },
         actions: {
           blink: {
-            forms: [{ href: 'actions/blink', op: 'invokeaction' }],
+            forms: [
+              { href: 'actions/blink', op: 'invokeaction' },
+              {
+                href: '/',
+                op: ['invokeaction', 'queryaction', 'cancelaction'],
+                subprotocol: 'webthingprotocol',
+              },
+            ],
             title: 'Blink',
             input: {
               type: 'object',
@@ -195,6 +212,11 @@ describe('Thing', () => {
                 op: ['subscribeevent', 'unsubscribeevent'],
                 contentType: 'application/json',
                 subprotocol: 'sse',
+              },
+              {
+                href: '/',
+                op: ['subscribeevent', 'unsubscribeevent'],
+                subprotocol: 'webthingprotocol',
               },
             ],
           },
@@ -217,6 +239,21 @@ describe('Thing', () => {
             contentType: 'application/json',
             subprotocol: 'sse',
           },
+          {
+            href: '/',
+            op: [
+              'readallproperties',
+              'readmultipleproperties',
+              'writeallproperties',
+              'writemultipleproperties',
+              'observeallproperties',
+              'unobserveallproperties',
+              'queryallactions',
+              'subscribeallevents',
+              'unsubscribeallevents',
+            ],
+            subprotocol: 'webthingprotocol',
+          },
         ],
       });
     });
@@ -230,6 +267,11 @@ describe('Thing', () => {
       const td = thing.getThingDescription();
       assert.deepEqual(td.forms, [
         { href: 'properties', op: ['readallproperties'] },
+        {
+          href: '/',
+          op: ['readallproperties', 'readmultipleproperties'],
+          subprotocol: 'webthingprotocol',
+        },
       ]);
     });
 
