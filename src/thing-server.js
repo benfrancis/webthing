@@ -3,6 +3,7 @@ import { createServer } from 'node:https';
 import NoSecurityScheme from './no-security-scheme.js';
 import BasicSecurityScheme from './basic-security-scheme.js';
 import BearerSecurityScheme from './bearer-security-scheme.js';
+import OAuth2SecurityScheme from './oauth2-security-scheme.js';
 import APISecurityScheme from './api-security-scheme.js';
 
 /** @typedef {express.Request} Request */
@@ -65,6 +66,12 @@ class ThingServer {
         break;
       case 'bearer':
         securityScheme = new BearerSecurityScheme(
+          securitySchemeDescription,
+          options.jwt,
+        );
+        break;
+      case 'oauth2':
+        securityScheme = new OAuth2SecurityScheme(
           securitySchemeDescription,
           options.jwt,
         );

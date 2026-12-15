@@ -28,6 +28,7 @@ const publicKeyJWTAlgorithms = new Set([
  * @typedef {{
  *   issuer: string|Array<string>,
  *   audience: string|Array<string>,
+ *   alg?: string,
  *   jwks?: JSONWebKeySet,
  *   jwksUri?: string|URL
  * }} JWTVerificationOptions

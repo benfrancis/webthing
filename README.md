@@ -253,6 +253,36 @@ const server = new ThingServer(thing, {
 
 By default, consumers must send `Authorization: Bearer <JWT>` when accessing Thing interaction endpoints. Set `name` to use a custom header name; the header value must still use the `Bearer <JWT>` format. Set `in: 'query'` to accept a raw JWT in the query parameter named by `name` (required for query transport). `GET /` remains public so consumers can retrieve the Thing Description. Static keys can be supplied as a standard public JWKS using `jwt.jwks`; when both `jwks` and `jwksUri` are configured, static keys are checked first and remote keys are resolved on demand. The token signature, issuer, audience, and required expiration (`exp`) claim are verified. The server supports signed JWTs using asymmetric algorithms; if `alg` is omitted from the TD, the WoT default `ES256` is enforced. Remote JWKS URLs must use HTTPS, except for loopback addresses used in local development. Bearer JWTs should only be sent over HTTPS, either directly to the Thing Server or through a trusted TLS-terminating proxy. Query-string tokens can be recorded in browser history, logs, and referrer headers, so header transport is preferred.
 
+#### OAuth2SecurityScheme
+
+The Thing Description can describe either the OAuth2 authorization-code flow (`flow: 'code'`, with both `authorization` and `token` endpoints) or the client-credentials flow (`flow: 'client'`, with a `token` endpoint and no `authorization` endpoint). For example:
+
+```javascript
+const thing = new Thing({
+  title: 'OAuth2 Protected Thing',
+  securityDefinitions: {
+    oauth2_sc: {
+      scheme: 'oauth2',
+      flow: 'code',
+      authorization: 'https://issuer.example.com/authorize',
+      token: 'https://issuer.example.com/token',
+      scopes: ['read'],
+    },
+  },
+  security: 'oauth2_sc',
+});
+
+const server = new ThingServer(thing, {
+  jwt: {
+    issuer: 'https://issuer.example.com/',
+    audience: 'my-thing',
+    jwksUri: 'https://issuer.example.com/.well-known/jwks.json',
+  },
+});
+```
+
+`ThingServer` does not run the OAuth2 authorization flow, exchange authorization codes, or refresh tokens. The consumer obtains an access token from the configured authorization server and sends it as `Authorization: Bearer <JWT>`. The server verifies that JWT's signature, issuer, audience, and expiration using the same `jwt` options as `BearerSecurityScheme`; set `jwt.alg` to the token's signing algorithm (defaults to `ES256`). The `scopes` metadata is not enforced by the server, and opaque OAuth2 access tokens are not supported. The same JWT validation applies to tokens obtained through either flow.
+
 ## Development
 
 ### Type Checking
