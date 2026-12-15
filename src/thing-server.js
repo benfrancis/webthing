@@ -1,6 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:https';
 import NoSecurityScheme from './no-security-scheme.js';
+import ComboSecurityScheme from './combo-security-scheme.js';
 import BasicSecurityScheme from './basic-security-scheme.js';
 import BearerSecurityScheme from './bearer-security-scheme.js';
 import OAuth2SecurityScheme from './oauth2-security-scheme.js';
@@ -44,50 +45,74 @@ class ThingServer {
         'ThingServer supports one top-level security scheme at a time',
       );
     }
-    const securitySchemeDescription =
-      thing.securityDefinitions[securityNames[0]];
-    if (!securitySchemeDescription) {
-      throw new TypeError(
-        `Thing security scheme "${securityNames[0]}" is not defined`,
-      );
-    }
-
-    /** @type {SecurityScheme} */
-    let securityScheme;
-    switch (securitySchemeDescription.scheme) {
-      case 'nosec':
-        securityScheme = new NoSecurityScheme(securitySchemeDescription);
-        break;
-      case 'basic':
-        securityScheme = new BasicSecurityScheme(
-          securitySchemeDescription,
-          options.basic,
-        );
-        break;
-      case 'bearer':
-        securityScheme = new BearerSecurityScheme(
-          securitySchemeDescription,
-          options.jwt,
-        );
-        break;
-      case 'oauth2':
-        securityScheme = new OAuth2SecurityScheme(
-          securitySchemeDescription,
-          options.jwt,
-        );
-        break;
-      case 'apikey':
-        securityScheme = new APISecurityScheme(
-          securitySchemeDescription,
-          options.apiKey,
-        );
-        break;
-      default:
+    const securitySchemeCache = new Map();
+    /**
+     * @param {string} name
+     * @param {Set<string>} ancestors
+     * @returns {SecurityScheme}
+     */
+    const createSecurityScheme = (name, ancestors = new Set()) => {
+      if (securitySchemeCache.has(name)) {
+        return securitySchemeCache.get(name);
+      }
+      if (ancestors.has(name)) {
         throw new TypeError(
-          `ThingServer does not support the "${securitySchemeDescription.scheme}" security scheme`,
+          `Circular security scheme reference involving "${name}"`,
         );
-    }
-    this.securityScheme = securityScheme;
+      }
+
+      const description = thing.securityDefinitions[name];
+      if (!description) {
+        throw new TypeError(`Thing security scheme "${name}" is not defined`);
+      }
+
+      const childAncestors = new Set(ancestors);
+      childAncestors.add(name);
+      /** @type {SecurityScheme} */
+      let securityScheme;
+      switch (description.scheme) {
+        case 'nosec':
+          securityScheme = new NoSecurityScheme(description);
+          break;
+        case 'basic':
+          securityScheme = new BasicSecurityScheme(description, options.basic);
+          break;
+        case 'bearer':
+          securityScheme = new BearerSecurityScheme(description, options.jwt);
+          break;
+        case 'oauth2':
+          securityScheme = new OAuth2SecurityScheme(description, options.jwt);
+          break;
+        case 'apikey':
+          securityScheme = new APISecurityScheme(description, options.apiKey);
+          break;
+        case 'combo': {
+          const referencedNames =
+            ComboSecurityScheme.getReferencedNames(description);
+          /** @type {Record<string, SecurityScheme>} */
+          const referencedSchemes = Object.create(null);
+          for (const referencedName of referencedNames) {
+            referencedSchemes[referencedName] = createSecurityScheme(
+              referencedName,
+              childAncestors,
+            );
+          }
+          securityScheme = new ComboSecurityScheme(
+            description,
+            referencedSchemes,
+          );
+          break;
+        }
+        default:
+          throw new TypeError(
+            `ThingServer does not support the "${description.scheme}" security scheme`,
+          );
+      }
+      securitySchemeCache.set(name, securityScheme);
+      return securityScheme;
+    };
+
+    this.securityScheme = createSecurityScheme(securityNames[0]);
 
     if (
       this.tlsOptions &&
