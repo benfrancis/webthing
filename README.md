@@ -283,6 +283,48 @@ const server = new ThingServer(thing, {
 
 `ThingServer` does not run the OAuth2 authorization flow, exchange authorization codes, or refresh tokens. The consumer obtains an access token from the configured authorization server and sends it as `Authorization: Bearer <JWT>`. The server verifies that JWT's signature, issuer, audience, and expiration using the same `jwt` options as `BearerSecurityScheme`; set `jwt.alg` to the token's signing algorithm (defaults to `ES256`). The `scopes` metadata is not enforced by the server, and opaque OAuth2 access tokens are not supported. The same JWT validation applies to tokens obtained through either flow.
 
+#### ComboSecurityScheme
+
+A `combo` security scheme combines other schemes by referencing their names in
+`securityDefinitions`. Use `allOf` to require every referenced scheme, or
+`oneOf` to accept any one of them. A combination must reference at least two
+defined schemes, and must specify exactly one of `allOf` or `oneOf`.
+
+For example, this Thing requires both Basic authentication and an API key:
+
+```javascript
+const thing = new Thing({
+  title: 'Private Thing',
+  securityDefinitions: {
+    basic_sc: { scheme: 'basic' },
+    api_key_sc: {
+      scheme: 'apikey',
+      in: 'header',
+      name: 'X-API-Key',
+    },
+    combined_sc: {
+      scheme: 'combo',
+      allOf: ['basic_sc', 'api_key_sc'],
+    },
+  },
+  security: 'combined_sc',
+});
+
+const server = new ThingServer(thing, {
+  basic: {
+    username: process.env.THING_USERNAME,
+    password: process.env.THING_PASSWORD,
+  },
+  apiKey: process.env.THING_API_KEY,
+});
+```
+
+Replace `allOf` with `oneOf` if either credential is sufficient. Combo schemes
+can reference other combo schemes, and each referenced scheme uses the same
+server configuration as when used directly. `ThingServer` supports one
+top-level security scheme; a combo can combine multiple schemes under that
+single definition.
+
 ## Development
 
 ### Type Checking
