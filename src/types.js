@@ -229,3 +229,25 @@
  *   instance?: string
  * }} ProblemDetails
  */
+
+/**
+ * Web Thing Protocol Message
+ *
+ * @typedef {{
+ *   thingID: string,
+ *   messageID: string,
+ *   messageType: 'request'|'response'|'notification',
+ *   operation:
+ *     'readproperty'|'writeproperty'|'observeproperty'|'unobserveproperty'|
+ *     'invokeaction'|'queryaction'|'cancelaction'|'subscribeevent'|
+ *     'unsubscribeevent'|'readallproperties'|'writeallproperties'|
+ *     'readmultipleproperties'|'writemultipleproperties'|
+ *     'observeallproperties'|'unobserveallproperties'|'subscribeallevents'|
+ *     'unsubscribeallevents'|'queryallactions',
+ *   name: string,
+ *   timestamp?: string,
+ *   correlationID?: string,
+ *   value?: any,
+ *   error?: ProblemDetails
+ * }} WebThingProtocolMessage
+ */
